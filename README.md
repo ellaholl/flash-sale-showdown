@@ -17,8 +17,9 @@ npm run dev      # then open http://localhost:5174
   last of the 7 checkout requests, `POST /orders`. If anything in your bag sells out first, the whole order fails and the bag stays as it was.
 - **The server handles 4 requests at once.** The rest wait in a queue, so a big crowd slows everyone down.
 - Limit 2 of each item per order; check out as often as you like.
-- **Seeds are levels.** Every shopper draws its strategy and timings from the seed, so the same seed and crowd replay
-  the same competition. "Copy challenge link" shares `?seed=…&shoppers=…`.
+- **Seeds are levels.** The seed picks the drop (two tops, two bottoms and two accessories from a larger pool, with
+  their colours and prices) and every shopper's strategy and timings, so the same seed and crowd replay the same
+  competition. "Copy challenge link" shares `?seed=…&shoppers=…`.
 
 After each round you get your score and rank, a breakdown (items, looks, orders, failed checkouts, time spent queued),
 a few plain-language lessons about why things went the way they did, your last checkout request by request, and the
@@ -28,7 +29,7 @@ whole round on one timeline. Best scores per crowd size are saved in your browse
 
 | Path | What it is |
 | --- | --- |
-| `game/engine.js` | The game: catalog, stock, the queued server, the 7-step checkout, seeded shoppers, scoring. No DOM, so it runs in tests. |
+| `game/engine.js` | The game: the seeded drop (`catalogFor`), stock, the queued server, the 7-step checkout, seeded shoppers, scoring. No DOM, so it runs in tests. |
 | `game/app.js` | The screens: setup, countdown, scoreboard, the drop, your bag, leaderboard, results. |
 | `game/charts.js` | The request-by-request and whole-round charts. |
 | `test/engine.test.mjs` | `npm test`: same seed = same round, stock never goes negative, scores add up, mid-checkout sell-outs fail the whole order. |

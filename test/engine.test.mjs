@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createGame, virtualClock, looksIn, stockFor, CATALOG, LOOK_BONUS } from "../game/engine.js";
+import { createGame, virtualClock, looksIn, stockFor, catalogFor, SAMPLE_CATALOG, LOOK_BONUS } from "../game/engine.js";
 
 async function play(opts, you) {
   const clock = virtualClock(1_000_000);
@@ -29,10 +29,11 @@ test("different seeds give different crowds", async () => {
 test("stock never goes negative and nothing sells twice", async () => {
   for (const seed of [3, 17, 99, 2024]) {
     const { res, g } = await play({ crowd: 30, seed });
-    const sold = Object.fromEntries(CATALOG.map(p => [p.id, 0]));
+    const catalog = catalogFor(seed);
+    const sold = Object.fromEntries(catalog.map(p => [p.id, 0]));
     for (const p of g.players().values()) for (const s of p.secured) sold[s.productId] += s.quantity;
-    const start = stockFor(30);
-    for (const p of CATALOG) {
+    const start = stockFor(30, catalog);
+    for (const p of catalog) {
       assert.ok(res.stockLeft[p.id] >= 0, `${p.id} went negative`);
       assert.equal(sold[p.id] + res.stockLeft[p.id], start[p.id], `${p.id} sold count doesn't match stock`);
     }
@@ -56,8 +57,8 @@ test("a look needs a top, a bottom and an accessory", () => {
 test("if an item sells out mid-checkout, the whole order fails and the bag is unchanged", async () => {
   // One bag in stock; you and one shopper both want it. The shopper's seed makes it check out first.
   let yourError = null, bagAfter = null;
-  const stock = Object.fromEntries(CATALOG.map(p => [p.id, p.id === "leather-mini-bag" ? 1 : 5]));
-  const { res } = await play({ crowd: 0, seed: 1, stock }, async (g, clock) => {
+  const stock = Object.fromEntries(SAMPLE_CATALOG.map(p => [p.id, p.id === "leather-mini-bag" ? 1 : 5]));
+  const { res } = await play({ crowd: 0, seed: 1, stock, catalog: SAMPLE_CATALOG }, async (g, clock) => {
     await g.addToBag("leather-mini-bag");
     await g.addToBag("linen-blazer");
     // someone else buys the last bag while you're still at the shipping step
@@ -78,4 +79,19 @@ test("the round ends when everything has sold out", async () => {
   const { res } = await play({ crowd: 30, seed: 5, durationMs: 120000 });
   if (res.soldOutAt != null) assert.ok(res.endedAt - res.startedAt < 120000);
   assert.ok(res.standings.length === 31);
+});
+
+test("the seed decides the drop: same seed, same pieces and prices; always two of each category", () => {
+  assert.deepEqual(catalogFor(42), catalogFor(42));
+  const drops = [1, 2, 3, 4, 5, 99, 2024].map(catalogFor);
+  assert.ok(new Set(drops.map(d => JSON.stringify(d.map(p => [p.id, p.price])))).size > 5, "different seeds give different drops");
+  for (const d of drops) {
+    assert.equal(d.length, 6);
+    for (const cat of ["top", "bottom", "accessory"]) assert.equal(d.filter(p => p.cat === cat).length, 2);
+    assert.equal(new Set(d.map(p => p.id)).size, 6);
+    assert.equal(new Set(d.map(p => p.subtitle)).size, 6);
+    for (const p of d) assert.ok(Number.isInteger(p.price) && p.price > 0 && /^#[0-9A-F]{6}$/i.test(p.swatch));
+    const byPrice = [...d].sort((a, b) => b.price - a.price);
+    assert.ok(byPrice[0].scarcity >= byPrice[5].scarcity, "pricier pieces are scarcer");
+  }
 });

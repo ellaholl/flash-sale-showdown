@@ -1,11 +1,11 @@
-import { createGame, CATALOG, LOOK_BONUS, LIMIT_PER_ITEM, CHECKOUT_STEPS, looksIn } from "./engine.js";
+import { createGame, LOOK_BONUS, LIMIT_PER_ITEM, CHECKOUT_STEPS, looksIn } from "./engine.js";
 import { renderWaterfall, renderTimeline, hideStaleTip } from "./charts.js";
 
 const $ = id => document.getElementById(id);
 const els = Object.fromEntries([
   "setup", "crowd", "crowd-out", "seed", "reseed", "start", "bests",
   "hud", "score", "score-sub", "time", "time-bar", "rank", "rank-sub", "slots", "waiting", "countdown",
-  "play", "products", "bag-items", "bag-count", "bag-total", "clear", "checkout", "steps", "msg", "looks", "lb", "lb-meta", "ticker",
+  "play", "products", "bag-items", "bag-count", "bag-total", "sub-total", "bag-empty", "stage", "clear", "checkout", "steps", "msg", "looks", "lb", "lb-meta", "ticker",
   "dock", "dock-text", "dock-checkout",
   "end", "end-eyebrow", "end-t", "end-rank", "end-best", "again", "new-seed", "share", "breakdown", "lessons", "waterfall", "wf-meta", "timeline", "final",
 ].map(id => [id.replace(/-(\w)/g, (_, c) => c.toUpperCase()), $(id)]));
@@ -101,7 +101,10 @@ function renderBag() {
   els.checkout.disabled = !cart.count || locked;
   els.clear.disabled = !cart.count || locked;
   els.bagCount.textContent = cart.count ? `${cart.count} item${cart.count === 1 ? "" : "s"}` : "empty";
-  els.bagTotal.textContent = cart.count ? money(cart.total) : "";
+  els.subTotal.textContent = money(cart.total || 0);
+  els.bagTotal.textContent = money(cart.total || 0);
+  els.bagEmpty.hidden = !!cart.count;
+  els.checkout.textContent = busy && current?.name === "Check out" ? "Placing order…" : cart.count ? `Check out · ${money(cart.total)}` : "Check out";
   // small screens: a bar pinned to the bottom, so checkout is always one tap away
   els.dock.hidden = !running;
   els.dockText.textContent = cart.count ? `${cart.count} in bag · ${money(cart.total)}${cart.items.some(i => game.products().find(p => p.id === i.productId).stock < i.quantity) ? " · something sold out" : ""}` : "Bag empty";
@@ -119,10 +122,14 @@ function renderBag() {
     [minus, x].forEach(b => { b.disabled = locked; });
     plus.disabled = locked || i.quantity >= LIMIT_PER_ITEM || p.stock === 0;
     qty.append(minus, el("span", "n", String(i.quantity)), plus);
+    const thumb = el("span", "thumb"); thumb.style.background = p.swatch;
+    const info = el("span", "info");
     const name = el("span", "name", i.title);
+    const meta = el("span", "meta", `${p.subtitle} · ${money(i.unit_price)} each`);
     // The bag doesn't hold stock: warn when this line can no longer be filled.
-    if (p.stock < i.quantity) { name.append(el("span", "warn", p.stock === 0 ? " · sold out, remove it" : ` · only ${p.stock} left`)); name.classList.add("short"); }
-    li.append(qty, name, el("span", "", money(i.unit_price * i.quantity)), x);
+    if (p.stock < i.quantity) { meta.textContent = p.stock === 0 ? "Sold out: remove it to check out" : `Only ${p.stock} left`; meta.classList.add("warn"); name.classList.add("short"); }
+    info.append(name, meta);
+    li.append(thumb, info, qty, el("span", "line-total", money(i.unit_price * i.quantity)), x);
     els.bagItems.append(li);
   }
   renderLooks();
@@ -141,15 +148,27 @@ function renderLooks() {
   els.looks.append(el("br"), "Next look: ", need);
 }
 
+// The seven checkout steps, in plain words, in the same order as CHECKOUT_STEPS.
+const STAGES = ["Entering your address", "Getting shipping rates", "Choosing shipping", "Calculating tax", "Starting payment", "Authorizing your card", "Placing the order"];
 function renderSteps() {
   els.steps.textContent = "";
+  const co = current?.name === "Check out" ? current : null;
+  const sps = co ? co.spans.filter(s => s.label !== "POST /cart" && !s.label.startsWith("POST /cart/items") && !s.label.includes("/cart/items/")) : [];
+  let stage = null;
   for (let i = 0; i < CHECKOUT_STEPS.length; i++) {
-    const li = el("li");
-    const sp = current?.name === "Check out" ? current.spans.filter(s => s.label !== "POST /cart" && !s.label.startsWith("POST /cart/items") && !s.label.includes("/cart/items/"))[i] : null;
+    const li = el("li"), sp = sps[i];
     if (sp) li.className = sp.end == null ? (sp.begin == null ? "wait" : "run") : sp.ok === false ? "bad" : "done";
-    li.title = CHECKOUT_STEPS[i][0] + (sp?.begin == null && sp ? " (waiting in the queue)" : "");
+    if (sp && (sp.end == null || sp.ok === false)) stage ??= { i, sp };
+    li.title = `${i + 1}. ${STAGES[i]}`;
     els.steps.append(li);
   }
+  const cap = els.stage;
+  cap.className = "stage";
+  if (!co) cap.textContent = "Checkout: 7 steps, from your address to placing the order";
+  else if (co.ok === true) { cap.textContent = "Order placed: all 7 steps done"; cap.classList.add("done"); }
+  else if (stage?.sp.ok === false || co.ok === false) { const i = stage?.i ?? sps.length - 1; cap.textContent = `Stopped at step ${i + 1} of 7: ${STAGES[i]}`; cap.classList.add("bad"); }
+  else if (stage) { cap.textContent = `Step ${stage.i + 1} of 7 · ${STAGES[stage.i]}${stage.sp.begin == null ? " · waiting for the server" : "…"}`; cap.classList.add(stage.sp.begin == null ? "wait" : "run"); }
+  else { const i = Math.min(sps.length, 6); cap.textContent = `Step ${i + 1} of 7 · ${STAGES[i]}…`; cap.classList.add("run"); }
 }
 
 // ---------- HUD, leaderboard, ticker ----------
@@ -202,7 +221,7 @@ async function act(name, fn) {
   busy = true;
   current = { name, t0: Date.now(), spans: [], events: [] };
   if (name === "Check out") checkouts.push(current);
-  say(name === "Check out" ? "Checking out: 7 requests…" : "Working…");
+  say(name === "Check out" ? "Checking out…" : "Working…");
   renderBag(); renderSteps();
   try {
     const out = await fn();

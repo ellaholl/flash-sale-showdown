@@ -10,9 +10,12 @@
 //  - Every simulated shopper draws its choices and timings from its own seeded sequence,
 //    and the game runs on an injectable clock, so a seed replays the same crowd exactly.
 //
+//  - The seed also decides the drop itself: which pieces, their colours and their prices (catalogFor).
+//
 // Score = value of the items you secured + $100 for each complete look (a top, a bottom and a bag or accessory).
 
-export const CATALOG = [
+// The sample drop used by the tests. A real round draws its own drop from the seed (catalogFor below).
+export const SAMPLE_CATALOG = [
   { id: "leather-mini-bag", title: "Leather Mini Bag", subtitle: "Cognac", cat: "accessory", price: 184, swatch: "#A8642F", scarcity: 6 },
   { id: "linen-blazer", title: "Linen Blazer", subtitle: "Oat", cat: "top", price: 148, swatch: "#D9CBB0", scarcity: 5 },
   { id: "wide-leg-trouser", title: "Wide-Leg Trouser", subtitle: "Charcoal", cat: "bottom", price: 118, swatch: "#4A4A52", scarcity: 5 },
@@ -20,6 +23,28 @@ export const CATALOG = [
   { id: "cat-eye-sunglasses", title: "Cat-Eye Sunglasses", subtitle: "Tortoise", cat: "accessory", price: 64, swatch: "#6B4A2E", scarcity: 4 },
   { id: "ribbed-knit-tank", title: "Ribbed Knit Tank", subtitle: "Rose", cat: "top", price: 42, swatch: "#E7A9B4", scarcity: 3 },
 ];
+
+// Everything a drop can contain: [name, lowest price, highest price] per category, and the colourways.
+const POOL = {
+  top: [["Linen Blazer", 120, 180], ["Ribbed Knit Tank", 32, 58], ["Silk Camisole", 58, 98], ["Cropped Cardigan", 68, 118], ["Poplin Shirt", 64, 110], ["Cashmere Crewneck", 140, 220], ["Corset Top", 48, 88]],
+  bottom: [["Wide-Leg Trouser", 98, 148], ["Silk Slip Skirt", 78, 128], ["Pleated Midi Skirt", 88, 138], ["Barrel Jeans", 98, 168], ["Tailored Shorts", 58, 92], ["Satin Cargo Pants", 88, 140]],
+  accessory: [["Leather Mini Bag", 150, 240], ["Cat-Eye Sunglasses", 48, 96], ["Woven Tote", 68, 128], ["Pearl Hoops", 38, 78], ["Silk Scarf", 42, 88], ["Ballet Flats", 98, 168], ["Shoulder Bag", 120, 210]],
+};
+const COLOURS = [["Cognac", "#A8642F"], ["Oat", "#D9CBB0"], ["Charcoal", "#4A4A52"], ["Champagne", "#E8D3B4"], ["Tortoise", "#6B4A2E"], ["Rose", "#E7A9B4"], ["Sage", "#A7B59A"], ["Butter", "#F1DC98"], ["Navy", "#2F3C5C"], ["Cherry", "#9E2B3A"], ["Ivory", "#F3ECDD"], ["Chocolate", "#4E3426"], ["Powder Blue", "#B8CDE0"], ["Lilac", "#C9B6DE"]];
+const SCARCITY_BY_PRICE = [6, 5, 5, 4, 4, 3]; // the priciest piece is the scarcest
+const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// The seed decides the drop: two tops, two bottoms and two accessories (so complete looks are always possible),
+// their colours and their prices. Same seed, same drop, so a challenge link replays the same round.
+export function catalogFor(seed) {
+  const r = seeded((Math.imul(seed >>> 0, 2654435761) ^ 0x5bd1e995) >>> 0);
+  const take = (list, n) => { const pool = [...list], out = []; while (out.length < n) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]); return out; };
+  const colours = take(COLOURS, 6);
+  const items = ["top", "bottom", "accessory"].flatMap(cat => take(POOL[cat], 2).map(([title, lo, hi]) => ({ title, cat, price: Math.round((lo + r() * (hi - lo)) / 2) * 2 })));
+  items.forEach((it, i) => { it.subtitle = colours[i][0]; it.swatch = colours[i][1]; it.id = slug(it.title); });
+  [...items].sort((a, b) => b.price - a.price).forEach((it, i) => { it.scarcity = SCARCITY_BY_PRICE[i]; });
+  return take(items, items.length); // shuffle the shelf order too
+}
 export const LOOK_BONUS = 100;
 export const LIMIT_PER_ITEM = 2;
 export const CHECKOUT_STEPS = [
@@ -72,19 +97,19 @@ export function looksIn(items) {
   return Math.min(n("top"), n("bottom"), n("accessory"));
 }
 
-export function stockFor(crowd) {
-  return Object.fromEntries(CATALOG.map(p => [p.id, Math.max(1, Math.ceil(crowd / p.scarcity))]));
+export function stockFor(crowd, catalog = SAMPLE_CATALOG) {
+  return Object.fromEntries(catalog.map(p => [p.id, Math.max(1, Math.ceil(crowd / p.scarcity))]));
 }
 
-export function createGame({ crowd = 12, seed = 1, durationMs = 45000, slots = 4, clock = realClock(), stock } = {}) {
+export function createGame({ crowd = 12, seed = 1, durationMs = 45000, slots = 4, clock = realClock(), stock, catalog = catalogFor(seed) } = {}) {
   const listeners = {};
   const on = (type, fn) => { (listeners[type] ||= new Set()).add(fn); return () => listeners[type].delete(fn); };
   const fire = (type, x) => listeners[type]?.forEach(f => f(x));
   let idSeq = 0;
   const uid = p => `${p}${++idSeq}`;
 
-  const initial = stock || stockFor(crowd);
-  const products = CATALOG.map(p => ({ ...p, stock: initial[p.id] ?? 0, initialStock: initial[p.id] ?? 0 }));
+  const initial = stock || stockFor(crowd, catalog);
+  const products = catalog.map(p => ({ ...p, stock: initial[p.id] ?? 0, initialStock: initial[p.id] ?? 0 }));
   const byId = id => products.find(p => p.id === id);
   let startedAt = null, endsAt = null, closed = false, soldOutAt = null, orderNo = 1041, ended = false;
 

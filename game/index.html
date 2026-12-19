@@ -71,14 +71,21 @@
       <section class="panel bag" aria-labelledby="bag-t">
         <div class="panel-h"><h2 id="bag-t">Your bag</h2><span class="mono" id="bag-count">empty</span></div>
         <ul class="bag-items" id="bag-items"></ul>
-        <div class="bag-f">
-          <span id="bag-total"></span>
-          <span class="bag-btns">
-            <button type="button" class="btn ghost" id="clear" disabled>Clear</button>
-            <button type="button" class="btn" id="checkout" disabled>Check out · 7 requests</button>
-          </span>
+        <p class="bag-empty" id="bag-empty">Your bag is empty. Add pieces from the drop, then check out.</p>
+        <dl class="summary">
+          <div><dt>Subtotal</dt><dd id="sub-total">$0</dd></div>
+          <div><dt>Shipping</dt><dd>Free</dd></div>
+          <div class="total"><dt>Total</dt><dd id="bag-total">$0</dd></div>
+        </dl>
+        <p class="hold-note">Pieces aren't held for you until your order is placed.</p>
+        <div class="bag-btns">
+          <button type="button" class="btn ghost" id="clear" disabled>Clear</button>
+          <button type="button" class="btn checkout-btn" id="checkout" disabled>Check out</button>
         </div>
-        <ol class="steps" id="steps" aria-label="Checkout progress"></ol>
+        <div class="progress">
+          <ol class="steps" id="steps" aria-label="Checkout progress"></ol>
+          <p class="stage" id="stage" aria-live="polite"></p>
+        </div>
         <p class="msg" id="msg" role="status"></p>
         <div class="looks" id="looks"></div>
       </section>

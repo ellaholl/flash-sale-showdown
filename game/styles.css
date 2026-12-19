@@ -371,3 +371,30 @@ h3 { margin: 0; font-size: 14px; font-weight: 600; }
   .dock:not([hidden]) { position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--panel3); border: 1px solid var(--line3); box-shadow: 0 12px 40px rgba(0,0,0,.4); font-size: 13px; }
   .app { padding-bottom: 80px; }
 }
+
+/* ---------- the bag, as a checkout ---------- */
+.bag-items li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto 22px; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bag-items .thumb { width: 34px; height: 42px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); background-image: linear-gradient(160deg, rgba(255,255,255,.25), transparent 60%) !important; }
+.bag-items .info { display: flex; flex-direction: column; min-width: 0; }
+.bag-items .info .name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bag-items .info .meta { font-size: 11.5px; color: var(--dim); }
+.bag-items .info .meta.warn { color: var(--bad); font-weight: 600; }
+.bag-items .line-total { font: 600 13px "JetBrains Mono", monospace; color: var(--ink); text-align: right; }
+.bag-items li > button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dim); cursor: pointer; font-size: 15px; }
+.bag-items li > button:hover:not(:disabled) { color: var(--bad); }
+.bag-empty { margin: 6px 0 10px; font-size: 13px; color: var(--dim); }
+.summary { margin: 10px 0 0; display: grid; gap: 4px; font-size: 13px; color: var(--mute); }
+.summary div { display: flex; justify-content: space-between; }
+.summary dt, .summary dd { margin: 0; }
+.summary dd { font-family: "JetBrains Mono", monospace; }
+.summary .total { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; font-size: 15px; }
+.hold-note { margin: 8px 0 10px; font-size: 11.5px; color: var(--dim); }
+.bag .bag-btns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.checkout-btn { padding: 11px 16px; font-size: 14px; }
+.progress { margin-top: 12px; }
+.progress .steps { margin: 0; }
+.stage { margin: 6px 0 0; font: 11.5px "JetBrains Mono", monospace; color: var(--dim); min-height: 1.4em; }
+.stage.run { color: var(--k-cart); }
+.stage.wait { color: var(--mute); }
+.stage.done { color: var(--mint); }
+.stage.bad { color: var(--bad); }
