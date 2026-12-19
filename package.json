@@ -5,8 +5,9 @@
   "description": "Flash Sale Showdown: race a seeded crowd through a simulated checkout and score by the value you secure.",
   "scripts": {
     "dev": "node scripts/serve.mjs",
-    "test": "node --test test/engine.test.mjs",
-    "publish-to-site": "bash scripts/publish-to-site.sh"
+    "test": "node --test test/engine.test.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

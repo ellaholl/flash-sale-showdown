@@ -1,5 +1,7 @@
 # Flash Sale Showdown
 
+**Play it:** https://ellaholl.com/flash-sale-showdown/ · **About it:** https://ellaholl.com/projects/flash-sale-showdown/
+
 A browser game about what really happens when a store gets busy. A six-piece capsule drops in limited stock, a
 crowd of shoppers arrives, and you have 45 seconds to secure as much value as you can.
 
@@ -33,7 +35,6 @@ whole round on one timeline. Best scores per crowd size are saved in your browse
 | `game/app.js` | The screens: setup, countdown, scoreboard, the drop, your bag, leaderboard, results. |
 | `game/charts.js` | The request-by-request and whole-round charts. |
 | `test/engine.test.mjs` | `npm test`: same seed = same round, stock never goes negative, scores add up, mid-checkout sell-outs fail the whole order. |
-| `scripts/publish-to-site.sh` | Copies `game/` into the portfolio site at `projects/flash-sale/`. |
 
 The engine takes a clock. The browser uses the real one; the tests use a virtual clock that jumps straight to the next
 timer, so a whole 45-second round with 30 shoppers plays in milliseconds and in exactly the same order every time.
@@ -50,3 +51,9 @@ a next step could calibrate them against a real store's request timings.
 - A shared leaderboard per seed (a small serverless function + database).
 - A daily seed everyone plays.
 - Power-ups that mirror real features: saved payment details (one fewer request), express checkout, a waitlist.
+
+## Deploying
+
+Every push to `main` runs the tests and, if they pass, publishes `game/` with GitHub Pages
+(`.github/workflows/pages.yml`). Because ellaholl.github.io uses the custom domain ellaholl.com, the game is served at
+https://ellaholl.com/flash-sale-showdown/, on the same site as the portfolio, which embeds it on the project page.
