@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash Sale Showdown</title>
+<meta name="description" content="Race a crowd of shoppers through a simulated checkout and score by the value you secure before the drop sells out.">
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search).get("theme"), t = null;
+    try { t = localStorage.getItem("theme"); } catch (e) {}
+    document.documentElement.dataset.theme = q || t || "dark";
+    if (window.parent !== window) document.documentElement.classList.add("embedded");
+  })();
+</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="app" aria-labelledby="title">
+  <header class="top">
+    <p class="eyebrow">Flash Sale Showdown · a flash-sale checkout game</p>
+    <h1 id="title">Grab the most value before the drop sells out</h1>
+  </header>
+
+  <section class="panel setup" id="setup" aria-labelledby="setup-t">
+    <div class="setup-grid">
+      <div>
+        <h2 id="setup-t">How to play</h2>
+        <ul class="rules">
+          <li><b>45 seconds.</b> A six-piece capsule drops in limited stock. Shoppers arrive within a few seconds.</li>
+          <li><b>Score</b> = the value of everything you check out, plus <b>$100 for each complete look</b>: a top, a bottom and a bag or accessory.</li>
+          <li><b>Your bag doesn't hold stock.</b> Like most online stores, this one only reserves stock on the last of the 7 checkout requests, when the order is placed. If anything in your bag sells out first, the whole order fails and your bag stays as it was.</li>
+          <li><b>The server handles 4 requests at once.</b> The rest wait in a queue, so a big crowd slows everyone's checkout, including yours.</li>
+          <li>Limit 2 of each item per order. Check out as many times as you like.</li>
+        </ul>
+      </div>
+      <div class="setup-ctl">
+        <div class="ctl">Crowd
+          <span class="presets" role="group" aria-label="Crowd presets">
+            <button type="button" data-n="5">Quiet</button><button type="button" data-n="12">Busy</button><button type="button" data-n="30">Black Friday</button>
+          </span>
+        </div>
+        <label class="ctl">Shoppers <output id="crowd-out">12</output>
+          <input type="range" id="crowd" min="1" max="40" step="1" value="12">
+        </label>
+        <label class="ctl">Seed
+          <span class="seed-row"><input type="number" id="seed" min="1" max="99999" inputmode="numeric"><button type="button" class="btn ghost icon" id="reseed" aria-label="New random seed">⟳</button></span>
+        </label>
+        <button type="button" class="btn big" id="start">Start the sale</button>
+        <p class="hint">Same seed, same crowd: every shopper arrives, shops and pays the same way, so a seed is a level you can replay or challenge a friend on.</p>
+        <div class="bests" id="bests"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hud panel" id="hud" hidden aria-label="Scoreboard">
+    <div class="h-score"><span class="lbl">Score</span><b id="score">$0</b><span class="sub" id="score-sub">items $0 · looks $0</span></div>
+    <div class="h-time"><span class="lbl">Time left</span><b id="time">45.0 s</b><span class="bar"><i id="time-bar"></i></span></div>
+    <div class="h-rank"><span class="lbl">Rank</span><b id="rank">–</b><span class="sub" id="rank-sub"></span></div>
+    <div class="h-server"><span class="lbl">Server</span><span class="slots" id="slots"></span><span class="sub" id="waiting">0 waiting</span></div>
+    <div class="countdown" id="countdown" hidden aria-live="assertive"></div>
+  </section>
+
+  <div class="play" id="play" hidden>
+    <section class="panel shop" aria-labelledby="shop-t">
+      <div class="panel-h"><h2 id="shop-t">The drop</h2><span class="mono">test mode · stock is reserved at checkout</span></div>
+      <ul class="products" id="products"></ul>
+    </section>
+
+    <div class="side">
+      <section class="panel bag" aria-labelledby="bag-t">
+        <div class="panel-h"><h2 id="bag-t">Your bag</h2><span class="mono" id="bag-count">empty</span></div>
+        <ul class="bag-items" id="bag-items"></ul>
+        <div class="bag-f">
+          <span id="bag-total"></span>
+          <span class="bag-btns">
+            <button type="button" class="btn ghost" id="clear" disabled>Clear</button>
+            <button type="button" class="btn" id="checkout" disabled>Check out · 7 requests</button>
+          </span>
+        </div>
+        <ol class="steps" id="steps" aria-label="Checkout progress"></ol>
+        <p class="msg" id="msg" role="status"></p>
+        <div class="looks" id="looks"></div>
+      </section>
+
+      <section class="panel lbpanel" aria-labelledby="lb-t">
+        <div class="panel-h"><h2 id="lb-t">Leaderboard</h2><span class="mono" id="lb-meta"></span></div>
+        <ol class="lb" id="lb"></ol>
+        <h3 class="mini-h">Just happened</h3>
+        <ol class="ticker" id="ticker" aria-live="polite"></ol>
+      </section>
+    </div>
+  </div>
+
+  <div class="dock" id="dock" hidden aria-label="Your bag">
+    <span id="dock-text">Bag empty</span>
+    <button type="button" class="btn" id="dock-checkout" disabled>Check out</button>
+  </div>
+
+  <section class="panel end" id="end" hidden aria-labelledby="end-t">
+    <div class="end-top">
+      <div>
+        <p class="eyebrow" id="end-eyebrow">Round over</p>
+        <h2 id="end-t" class="end-score">$0</h2>
+        <p class="end-rank" id="end-rank"></p>
+        <p class="end-best" id="end-best"></p>
+      </div>
+      <div class="end-btns">
+        <button type="button" class="btn" id="again">Play this seed again</button>
+        <button type="button" class="btn ghost" id="new-seed">New seed</button>
+        <button type="button" class="btn ghost" id="share">Copy challenge link</button>
+      </div>
+    </div>
+    <dl class="breakdown" id="breakdown"></dl>
+    <h3 class="mini-h">What happened, and why</h3>
+    <ul class="lessons" id="lessons"></ul>
+
+    <h3 class="mini-h">Your last checkout, request by request <span class="mono" id="wf-meta"></span></h3>
+    <div class="legend mono"><span><i class="lg-queued"></i>waiting in the queue</span><span><i class="lg-req"></i>request being handled</span><span><i class="lg-req bad"></i>failed</span><span><i class="lg-dot"></i>event</span></div>
+    <div class="chart-host" id="waterfall"></div>
+
+    <h3 class="mini-h">The whole round</h3>
+    <div class="legend mono"><span><i class="lg-dot"></i>your events</span><span><i class="lg-dot hollow"></i>shoppers' events</span><span><i class="lg-req"></i>request</span><span><i class="lg-queued"></i>queued</span></div>
+    <div class="chart-host" id="timeline"></div>
+    <h3 class="mini-h">Final standings</h3>
+    <ol class="lb final" id="final"></ol>
+  </section>
+
+  <footer class="foot mono">Everything runs in your browser: the store, the server and the shoppers are simulated</footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
